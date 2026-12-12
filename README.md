@@ -14,3 +14,10 @@ Requires `devkitPPC` and `libogc`:
 make dist
 ```
 Copy `dist/apps/wacom_cte440/` (`boot.dol`, `icon.png`, `meta.xml`) to your Wii's SD card and launch via the Homebrew Channel (press `HOME` on Wii Remote or `START` on GameCube controller to exit).
+
+## Running in Dolphin Emulator (USB Passthrough)
+You can also run `boot.dol` in Dolphin using native USB passthrough:
+1. Open **Options -> Configure -> Wii** (Настройки -> Wii).
+2. Under **Whitelisted USB Passthrough Devices** (Белый список пробросанных USB-устройств), click **Add** and select **`CTE-440 [Graphire4 4x5] (056a:0015)`**.
+3. *Linux note:* Ensure your user has read/write permissions to the USB device node (`/dev/bus/usb/...`) or temporarily unload the kernel `wacom` module (`sudo rmmod wacom`) so Dolphin can claim the interface exclusively.
+4. *Windows note:* Install the `WinUSB` driver for `056A:0015` via Zadig.
