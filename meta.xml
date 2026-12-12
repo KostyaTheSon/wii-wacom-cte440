@@ -2,8 +2,8 @@
 <app version="1">
   <name>Wacom CTE-440 Studio</name>
   <coder>kostya</coder>
-  <version>1.0</version>
-  <release_date>20261211000000</release_date>
+  <version>1.0.1</version>
+  <release_date>20261212000000</release_date>
   <short_description>Native Wacom Graphire4 USB Driver</short_description>
   <long_description>Native OH0 USB HID driver and 60fps GX infinite drawing canvas for the Wacom Graphire4 (CTE-440) tablet on Nintendo Wii. Supports 512 pressure levels, stylus/eraser detection, scroll wheel brush scaling, and ExpressKeys.</long_description>
 </app>
