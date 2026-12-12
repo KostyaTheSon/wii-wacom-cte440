@@ -14,6 +14,23 @@
 #define WACOM_EP_IN      0x81
 #define WACOM_MAX_X      10208.0f
 #define WACOM_MAX_Y      7424.0f
+
+/*
+ * Aspect note (read this before changing VIRT_W):
+ *
+ *   virtual(854x480) -> ortho viewport(640x480 EFB) -> XFB(640x480)
+ *                    -> VI viWidth=720 -> TV
+ *
+ * On a 16:9 display the horizontal chain is
+ *   (640/854) * (720/640) * (853.3/720) = 1.000
+ * and vertical is 1.0, so constant-radius shapes render round.
+ * This correctness DEPENDS on the TV being set to 16:9.
+ * On a 4:3 TV setting the final factor becomes 640/720 = 0.888
+ * and everything squashes horizontally by ~25%.
+ *
+ * If you need 4:3-safe geometry, set VIRT_W=640, viWidth=640,
+ * and rescale every HUD coordinate in this file by 640/854.
+ */
 #define VIRT_W           854.0f
 #define VIRT_H           480.0f
 #define TEX_W            640
@@ -35,7 +52,7 @@ static StrokePoint g_points[MAX_POINTS];
 static int g_pointCount = 0;
 static volatile bool g_clearReq = false;
 static volatile bool g_undoReq = false;
-static volatile bool g_bakeReq = false;
+static volatile bool g_bakeReq = false;   // now volatile, matches the other req flags
 static bool g_strokeStarted = false;
 static volatile bool g_penActive = false;
 static mutex_t g_pointsMutex = LWP_MUTEX_NULL;
@@ -78,8 +95,8 @@ static bool InitWacom(s32 *outFd) {
 }
 
 static void ParseGraphire4(const u8 *b) {
-    memcpy(g_tab.raw, b, 8);
-    if (b[0] != 0x02) return;
+    if (b[0] != 0x02) return;               // guard first...
+    memcpy(g_tab.raw, b, 8);                // ...then snapshot for HUD
 
     g_tab.proximity = (b[1] & 0x80) != 0;
     g_tab.eraser    = ((b[1] >> 3) & 0x07) != 0x02;
@@ -105,8 +122,8 @@ static void ParseGraphire4(const u8 *b) {
     if (wbits == 0x01) wheelDelta = 1;
     else if (wbits == 0x07) wheelDelta = -1;
 
-    g_tab.lastWheelStep = wheelDelta;
-    if (wheelDelta != 0) {
+    if (wheelDelta != 0) {                  // sticky: only update on real detent
+        g_tab.lastWheelStep = wheelDelta;
         g_tab.wheelTotal += wheelDelta;
         g_brushScale += wheelDelta * 0.15f;
         if (g_brushScale < 0.25f) g_brushScale = 0.25f;
@@ -357,7 +374,9 @@ int main(int argc, char **argv) {
         }
         LWP_MutexUnlock(g_pointsMutex);
 
-        if (count >= 2 && !g_strokeStarted) {
+        // Snapshot for undo on the FIRST point of a stroke (was count >= 2,
+        // which silently dropped single-tap dots).
+        if (count >= 1 && !g_strokeStarted) {
             memcpy(g_undoBuf, g_canvasBuf, g_texSize);
             DCFlushRange(g_undoBuf, g_texSize);
             g_strokeStarted = true;
@@ -374,7 +393,8 @@ int main(int argc, char **argv) {
         }
 
         if (needBake) {
-            if (count >= 2 || g_strokeStarted) {
+            // Was (count >= 2 || g_strokeStarted) — a 1-point tap never baked.
+            if (count >= 1 || g_strokeStarted) {
                 BakeEfbToCanvas();
                 if (!penStillDown) {
                     g_strokeStarted = false;
